@@ -186,6 +186,7 @@ const label=()=>{$('theme').textContent=dark()?'☀︎':'☾';$('theme').setAttr
 try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch(e){}
 $('theme').onclick=()=>{root.dataset.theme=dark()?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch(e){}label()};
 label();build();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
