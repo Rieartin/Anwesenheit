@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anwesenheitsrechner</title>
+<meta name="claude:search" content="Ein Wochen-Stundenrechner im iOS-Stil: Arbeitstage und Sollstunden wählen, Beginn und Ende eintragen. Pausen werden automatisch abgezogen, Ausstempelzeit und Dezimalstunden angezeigt, hell oder dunkel.">
+<style>
+:root{--bg:#f2f2f7;--card:#fff;--fill:#e9e9eb;--ink:#000;--mut:#6c6c70;--line:#d1d1d6;--acc:#007aff;--red:#d70015;box-sizing:border-box;color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--ink:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--red:#ff453a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--ink:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--red:#ff453a;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+main{max-width:520px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:end;gap:8px}
+h1{font-size:2.1rem;letter-spacing:-.025em;margin:24px 0 0}
+h2{font-size:.85rem;font-weight:400;color:var(--mut);margin:24px 16px 7px}
+button{font:inherit;border:0;background:none;color:var(--acc);padding:8px 0;cursor:pointer}
+.group{background:var(--card);border-radius:12px;padding-left:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:6px 16px 6px 0}
+.row+.row{border-top:.5px solid var(--line)}
+input{font:inherit;color:var(--ink);background:var(--fill);border:0;border-radius:8px;padding:5px 8px;min-width:0;width:112px;text-align:center}
+#week{display:flex;justify-content:space-between;padding:12px 16px 12px 0;border-bottom:.5px solid var(--line)}
+#week button{width:38px;height:38px;border-radius:50%;background:var(--fill);color:var(--ink);padding:0;font-size:.9rem}
+#week button[aria-pressed="true"]{background:var(--acc);color:#fff;font-weight:600}
+.hero{display:flex;align-items:center;gap:20px;padding:18px 16px 18px 0}
+#ring{width:104px;height:104px;flex:none;border-radius:50%;background:conic-gradient(var(--acc) var(--p,0%),var(--fill) 0);display:grid;place-items:center}
+#ring span{width:80px;height:80px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:600}
+#total{font-size:2.6rem;font-weight:700;letter-spacing:-.03em;display:block}
+.sub{color:var(--mut);font-size:.9rem}
+#out{border-top:.5px solid var(--line);padding:12px 16px 12px 0;color:var(--acc);font-weight:600}
+.day{padding-bottom:4px}
+.day:not([hidden])~.day:not([hidden]){border-top:8px solid var(--bg);margin-left:-16px;padding-left:16px}
+.head{font-weight:600}
+output{font-weight:400;color:var(--mut);font-size:.95rem;text-align:right}
+#reset{width:100%;margin-top:24px;background:var(--card);border-radius:12px;color:var(--red);padding:12px}
+
+body{min-height:100vh;background:radial-gradient(90% 45% at 0 0,rgba(0,122,255,.22),transparent),radial-gradient(80% 40% at 100% 15%,rgba(175,82,222,.18),transparent),var(--bg) fixed}
+main{padding-bottom:110px}
+.group,#reset{background:color-mix(in srgb,var(--card) 68%,transparent);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:.5px solid color-mix(in srgb,var(--ink) 9%,transparent);border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(0,0,0,.06)}
+h2{font-size:1.15rem;font-weight:700;color:var(--ink);margin:28px 6px 10px}
+input{border-radius:99px;padding:7px 10px}
+#theme{width:44px;height:44px;border-radius:50%;background:var(--fill);color:var(--ink);font-size:1.2rem;padding:0}
+button{transition:transform .15s}
+button:active{transform:scale(.95)}
+.hero{flex-direction:column;text-align:center;gap:10px;padding:24px 16px 18px 0}
+#ring{width:220px;height:220px;background:conic-gradient(#0a84ff,#5e5ce6 calc(var(--p,0%)*.6),#bf5af2 var(--p,0%),var(--fill) 0)}
+#ring .mid{width:184px;height:184px;border-radius:50%;background:var(--card);display:flex;flex-direction:column;justify-content:center}
+#total{font:700 3rem/1.1 ui-rounded,-apple-system,system-ui,sans-serif}
+#out{text-align:center}
+#days{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.day,.day:not([hidden])~.day:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;border:.5px solid color-mix(in srgb,var(--ink) 9%,transparent);border-radius:24px;padding:14px;background:color-mix(in srgb,var(--card) 68%,transparent)}
+.day.today{border:1.5px solid var(--acc)}
+.day .row{border:0;padding:0;min-height:0}
+.day .head,.day .pause{grid-column:1/-1}
+.day .pause{font-size:.85rem;color:var(--mut)}
+.day label.row{flex-direction:column;align-items:flex-start;gap:4px;font-size:.8rem;color:var(--mut);background:var(--fill);border-radius:16px;padding:10px 12px}
+.day label input{width:100%;background:none;padding:0;text-align:left;font-size:1.5rem;font-weight:600}
+#stamp{position:fixed;left:50%;bottom:0;transform:translateX(-50%);margin-bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 32px));padding:16px;border-radius:99px;background:color-mix(in srgb,var(--acc) 88%,transparent);backdrop-filter:blur(20px);color:#fff;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#stamp:active{transform:translateX(-50%) scale(.96)}
+.day .mini{grid-column:1/-1;font-size:.9rem;padding:4px;text-align:left}
+.day .del{color:var(--red);text-align:right}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Anwesenheit</h1><button id="theme"></button></header>
+<h2>Planung</h2>
+<div class="group">
+<div id="week" role="group" aria-label="Arbeitstage"></div>
+<label class="row">Sollstunden pro Woche<input id="soll" type="number" min="0" step="any" inputmode="decimal"></label>
+<div class="row">Arbeitstage<span class="sub" id="count"></span></div>
+<div class="row">Soll pro Tag<span class="sub" id="perday"></span></div>
+</div>
+<h2>Diese Woche</h2>
+<div class="group">
+<div class="hero"><div id="ring"><div class="mid"><b id="total"></b><div class="sub" id="dez"></div><div class="sub" id="pct"></div></div></div><div><div class="sub" id="info"></div></div></div>
+<div id="out" aria-live="polite"></div>
+</div>
+<h2>Arbeitszeiten</h2>
+<div class="group" id="days"></div>
+<h2>Verdienst</h2>
+<div class="group"><label class="row">Stundenlohn in €<input id="lohn" type="number" min="0" step="0.01" inputmode="decimal" placeholder="optional"></label></div>
+<button id="reset">Zeiten löschen</button>
+<button id="stamp" hidden></button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const names=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const old=load('woche')||[];
+const data=load('woche2')||{days:names.map((n,i)=>[[old[i*3]||'',old[i*3+1]||'']]),soll:old[21]||'20',lohn:old[22]||''};
+const used=data.days.map(d=>d.some(b=>b[0]||b[1]));
+let sel=load('tage')||(used.includes(true)?used:[true,true,true,false,false,false,false]);
+const today=(new Date().getDay()+6)%7;
+const parse=v=>{const x=v.trim().match(/^(\d{1,2})(?:[:.,]?(\d{2}))?$/);return x&&+x[1]<24&&+(x[2]||0)<60?+x[1]*60+ +(x[2]||0):null};
+const clock=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const hm=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+const num=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const both=m=>hm(m)+' h ('+num(m/60)+')';
+const net=g=>{let p=g>360?36:0;if(g-p>540)p+=15;return g-p};
+const counted=(work,gap)=>work-Math.max(0,work-net(work)-gap);
+const span=(a,b)=>(b-a+1440)%1440;
+function stats(blocks){
+  let work=0,gap=0,end=null,open=null;
+  for(const [x,y] of blocks){
+    const a=parse(x),b=parse(y);
+    if(a===null)continue;
+    if(end!==null&&span(end,a)>=15)gap+=span(end,a);
+    if(b===null){open=a;end=null}else{work+=span(a,b);end=b}
+  }
+  const m=counted(work,gap);
+  return{work,gap,open,m,p:work-m};
+}
+function build(){
+  $('days').innerHTML=names.map((n,i)=>`<div class="day${i===today?' today':''}" data-d="${i}"><div class="row head">${n}<output></output></div>${data.days[i].map((b,k)=>['Beginn','Ende'].map((t,j)=>`<label class="row">${t}<input inputmode="numeric" maxlength="5" placeholder="--:--" data-k="${k}" data-j="${j}" value="${parse(b[j])===null?'':clock(parse(b[j]))}" aria-label="${n} ${t} ${k+1}"></label>`).join('')+(k?`<button class="mini del" data-k="${k}">Block entfernen</button>`:'')).join('')}<button class="mini add">+ Unterbrechung</button><div class="row pause">Pausenabzug<span></span></div></div>`).join('');
+  calc();
+}
+function calc(){
+  let sum=0,count=0,open=null;
+  [...$('days').children].forEach((d,i)=>{
+    chips[i].setAttribute('aria-pressed',sel[i]);d.hidden=!sel[i];
+    const s=stats(data.days[i]);
+    d.querySelector('output').textContent=both(s.m);
+    d.querySelector('.pause span').textContent=s.p+' Min.';
+    if(sel[i]){count++;sum+=s.m;if(s.open!==null&&!open)open={...s,n:names[i]}}
+  });
+  const s=Math.round(data.soll*60)||0;
+  const pct=s>0?Math.round(sum/s*100):0;
+  $('count').textContent=count;
+  $('perday').textContent=count&&s>0?both(Math.round(s/count)):'–';
+  $('total').textContent=hm(sum);
+  $('dez').textContent=num(sum/60)+' Stunden';
+  $('pct').textContent=pct+' % vom Soll';
+  $('ring').style.setProperty('--p',Math.min(100,pct)+'%');
+  const t=[];
+  if(s>0)t.push(s>sum?'Noch '+both(s-sum):sum>s?both(sum-s)+' über Soll':'Soll erreicht');
+  if(+data.lohn>0)t.push('Lohn: '+num(sum/60*data.lohn)+' €');
+  $('info').textContent=t.join(', ');
+  let out='Stemple am letzten Tag ein, um deine Ausstempelzeit zu sehen.';
+  if(!count)out='Wähle oben mindestens einen Arbeitstag.';
+  else if(s>0&&sum>=s)out='Du hast dein Wochensoll erreicht.';
+  else if(s>0&&open){
+    const need=s-(sum-open.m);
+    let g=0;while(g<=1440&&counted(open.work+g,open.gap)<need)g++;
+    const e=open.open+g;
+    out=g>1440?'Das Soll ist an diesem Tag nicht mehr erreichbar.':open.n+': um '+clock(e%1440)+' Uhr ausstempeln'+(e>=1440?' (Folgetag)':'');
+  }
+  $('out').textContent=out;
+  const last=data.days[today].at(-1);
+  $('stamp').hidden=!sel[today];
+  $('stamp').textContent=parse(last[0])===null?'Jetzt einstempeln':parse(last[1])===null?'Jetzt ausstempeln':'Wieder einstempeln';
+  save('woche2',data);
+}
+$('week').innerHTML=names.map(n=>`<button aria-label="${n}">${n.slice(0,2)}</button>`).join('');
+const chips=[...$('week').children];
+chips.forEach((c,i)=>c.onclick=()=>{sel[i]=!sel[i];save('tage',sel);calc()});
+$('soll').value=data.soll;$('lohn').value=data.lohn;
+$('soll').oninput=$('lohn').oninput=e=>{data[e.target.id]=e.target.value;calc()};
+$('days').addEventListener('input',e=>{const i=e.target.closest('.day').dataset.d;data.days[i][e.target.dataset.k][e.target.dataset.j]=e.target.value;calc()});
+$('days').addEventListener('change',e=>{const v=parse(e.target.value);if(v!==null){e.target.value=clock(v);e.target.dispatchEvent(new Event('input',{bubbles:true}))}else if(e.target.value)e.target.value=''; });
+$('days').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const list=data.days[b.closest('.day').dataset.d];
+  if(b.classList.contains('add'))list.push(['','']);else list.splice(b.dataset.k,1);
+  build();
+});
+$('stamp').onclick=()=>{
+  const list=data.days[today],d=new Date(),now=clock(d.getHours()*60+d.getMinutes());
+  const last=list.at(-1);
+  if(parse(last[0])===null)last[0]=now;else if(parse(last[1])===null)last[1]=now;else list.push([now,'']);
+  build();
+};
+let armed;
+$('reset').onclick=()=>{
+  const b=$('reset');
+  if(!armed){b.textContent='Wirklich löschen?';armed=setTimeout(()=>{b.textContent='Zeiten löschen';armed=0},3000);return}
+  clearTimeout(armed);armed=0;b.textContent='Zeiten löschen';
+  data.days=names.map(()=>[['','']]);build();
+};
+const root=document.documentElement;
+const dark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+const label=()=>{$('theme').textContent=dark()?'☀︎':'☾';$('theme').setAttribute('aria-label',dark()?'Heller Modus':'Dunkler Modus')};
+try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch(e){}
+$('theme').onclick=()=>{root.dataset.theme=dark()?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch(e){}label()};
+label();build();
+</script>
+</body>
+</html>
