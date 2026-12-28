@@ -87,8 +87,7 @@ button:active{transform:scale(.95)}
 <h2>Gleitzeitkonto</h2>
 <div class="group">
 <div class="row">Stand<b id="stand"></b></div>
-<div class="row">Stunden<input id="gh" type="number" min="0" inputmode="numeric" placeholder="0"></div>
-<div class="row">Minuten<input id="gm" type="number" min="0" max="59" inputmode="numeric" placeholder="0"></div>
+<label class="row">Stunden (dezimal)<input id="gz" inputmode="decimal" placeholder="z. B. 0,60"></label>
 <div class="row"><button id="plus">+ Plus buchen</button><button id="minus">− Minus buchen</button></div>
 <div class="row"><span class="sub" id="letzte"></span><button id="undo">Rückgängig</button></div>
 </div>
@@ -178,7 +177,7 @@ $('soll').value=data.soll;$('lohn').value=data.lohn;
 $('soll').oninput=$('lohn').oninput=e=>{data[e.target.id]=e.target.value;calc()};
 /* Gleitzeitkonto: nur manuelle Buchungen in Minuten */
 if(!data.konto){const g=dauer(data.gleit)*(data.neg?-1:1);data.konto=g?[g]:[]}
-const signed=m=>(m<0?'−':m>0?'+':'')+hm(Math.abs(m))+' h';
+const signed=m=>(m<0?'−':m>0?'+':'')+both(Math.abs(m));
 function konto(){
   $('stand').textContent=signed(data.konto.reduce((a,m)=>a+m,0));
   $('letzte').textContent=data.konto.length?'Letzte Buchung: '+signed(data.konto.at(-1)):'Noch keine Buchung';
@@ -186,9 +185,9 @@ function konto(){
   save('woche2',data);
 }
 const buchen=v=>{
-  const m=Math.round((+$('gh').value||0)*60+(+$('gm').value||0));
-  if(m<=0){$('letzte').textContent='Bitte zuerst Stunden oder Minuten eintragen';return}
-  data.konto.push(v*m);$('gh').value=$('gm').value='';konto();
+  const m=Math.round(Number($('gz').value.trim().replace(',','.'))*60);
+  if(!(m>0&&isFinite(m))){$('letzte').textContent='Bitte eine Zahl wie 0,60 eintragen';return}
+  data.konto.push(v*m);$('gz').value='';konto();
 };
 $('plus').onclick=()=>buchen(1);
 $('minus').onclick=()=>buchen(-1);
