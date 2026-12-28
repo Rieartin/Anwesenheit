@@ -2,14 +2,16 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Anwesenheitsrechner</title>
-<meta name="claude:search" content="Ein Wochen-Stundenrechner im iOS-Stil: Arbeitstage und Sollstunden wählen, Beginn und Ende eintragen. Pausen werden automatisch abgezogen, Ausstempelzeit und Dezimalstunden angezeigt, hell oder dunkel.">
+<meta name="claude:search" content="Ein Wochen-Stundenrechner im iOS-Stil: Arbeitstage, Sollstunden und Gleitzeitsaldo wählen, Beginn und Ende eintragen. Pausen werden automatisch abgezogen, Ausstempelzeit und Dezimalstunden angezeigt, hell oder dunkel.">
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--fill:#e9e9eb;--ink:#000;--mut:#6c6c70;--line:#d1d1d6;--acc:#007aff;--red:#d70015;box-sizing:border-box;color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--ink:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--red:#ff453a;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--fill:#2c2c2e;--ink:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--red:#ff453a;color-scheme:dark}
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:pan-x pan-y}
+html,body{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{display:none}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 main{max-width:520px;margin:auto;padding:16px}
@@ -61,6 +63,8 @@ button:active{transform:scale(.95)}
 #stamp:active{transform:translateX(-50%) scale(.96)}
 .day .mini{grid-column:1/-1;font-size:.9rem;padding:4px;text-align:left}
 .day .del{color:var(--red);text-align:right}
+.gz{display:flex;gap:8px;align-items:center}
+#sign{width:36px;height:36px;border-radius:50%;background:var(--fill);padding:0;font-weight:700}
 </style>
 </head>
 <body>
@@ -70,6 +74,8 @@ button:active{transform:scale(.95)}
 <div class="group">
 <div id="week" role="group" aria-label="Arbeitstage"></div>
 <label class="row">Sollstunden pro Woche<input id="soll" type="number" min="0" step="any" inputmode="decimal"></label>
+<div class="row"><span>Gleitzeit<br><span class="sub">z. B. 2:30 oder 2,5</span></span><span class="gz"><button id="sign"></button><input id="gleit" inputmode="decimal" placeholder="0:00" aria-label="Gleitzeit in Stunden"></span></div>
+<div class="row">Noch zu leisten laut Plan<span class="sub" id="ziel"></span></div>
 <div class="row">Arbeitstage<span class="sub" id="count"></span></div>
 <div class="row">Soll pro Tag<span class="sub" id="perday"></span></div>
 </div>
@@ -100,6 +106,8 @@ const clock=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padS
 const hm=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
 const num=v=>v.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
 const both=m=>hm(m)+' h ('+num(m/60)+')';
+/* Gleitzeit: "2:30" oder "2,5" in Minuten */
+const dauer=v=>{v=String(v||'').trim();const x=v.match(/^(\d+):([0-5]\d)$/);if(x)return +x[1]*60+ +x[2];const n=Number(v.replace(',','.'));return n>0&&isFinite(n)?Math.round(n*60):0};
 const net=g=>{let p=g>360?36:0;if(g-p>540)p+=15;return g-p};
 const counted=(work,gap)=>work-Math.max(0,work-net(work)-gap);
 const span=(a,b)=>(b-a+1440)%1440;
@@ -127,8 +135,13 @@ function calc(){
     d.querySelector('.pause span').textContent=s.p+' Min.';
     if(sel[i]){count++;sum+=s.m;if(s.open!==null&&!open)open={...s,n:names[i]}}
   });
-  const s=Math.round(data.soll*60)||0;
-  const pct=s>0?Math.round(sum/s*100):0;
+  const basis=Math.round(data.soll*60)||0;
+  const gz=dauer(data.gleit)*(data.neg?-1:1);
+  const s=Math.max(0,basis-gz);
+  const pct=s>0?Math.round(sum/s*100):basis>0?100:0;
+  $('sign').textContent=data.neg?'−':'+';
+  $('sign').setAttribute('aria-label',data.neg?'Minusstunden, zu Plus wechseln':'Plusstunden, zu Minus wechseln');
+  $('ziel').textContent=basis>0?both(s):'–';
   $('count').textContent=count;
   $('perday').textContent=count&&s>0?both(Math.round(s/count)):'–';
   $('total').textContent=hm(sum);
@@ -136,13 +149,13 @@ function calc(){
   $('pct').textContent=pct+' % vom Soll';
   $('ring').style.setProperty('--p',Math.min(100,pct)+'%');
   const t=[];
-  if(s>0)t.push(s>sum?'Noch '+both(s-sum):sum>s?both(sum-s)+' über Soll':'Soll erreicht');
+  if(basis>0)t.push(s>sum?'Noch '+both(s-sum):sum>s?both(sum-s)+' über Soll':'Soll erreicht');
   if(+data.lohn>0)t.push('Lohn: '+num(sum/60*data.lohn)+' €');
   $('info').textContent=t.join(', ');
   let out='Stemple am letzten Tag ein, um deine Ausstempelzeit zu sehen.';
   if(!count)out='Wähle oben mindestens einen Arbeitstag.';
-  else if(s>0&&sum>=s)out='Du hast dein Wochensoll erreicht.';
-  else if(s>0&&open){
+  else if(basis>0&&sum>=s)out='Du hast dein Wochensoll erreicht.';
+  else if(basis>0&&open){
     const need=s-(sum-open.m);
     let g=0;while(g<=1440&&counted(open.work+g,open.gap)<need)g++;
     const e=open.open+g;
@@ -157,8 +170,14 @@ function calc(){
 $('week').innerHTML=names.map(n=>`<button aria-label="${n}">${n.slice(0,2)}</button>`).join('');
 const chips=[...$('week').children];
 chips.forEach((c,i)=>c.onclick=()=>{sel[i]=!sel[i];save('tage',sel);calc()});
-$('soll').value=data.soll;$('lohn').value=data.lohn;
+$('soll').value=data.soll;$('lohn').value=data.lohn;$('gleit').value=data.gleit||'';
 $('soll').oninput=$('lohn').oninput=e=>{data[e.target.id]=e.target.value;calc()};
+$('gleit').oninput=e=>{
+  let v=e.target.value;
+  if(/^\s*[-−+]/.test(v)){data.neg=!v.trim().startsWith('+');v=e.target.value=v.replace(/^\s*[-−+]/,'')}
+  data.gleit=v;calc();
+};
+$('sign').onclick=()=>{data.neg=!data.neg;calc()};
 $('days').addEventListener('input',e=>{const i=e.target.closest('.day').dataset.d;data.days[i][e.target.dataset.k][e.target.dataset.j]=e.target.value;calc()});
 $('days').addEventListener('change',e=>{const v=parse(e.target.value);if(v!==null){e.target.value=clock(v);e.target.dispatchEvent(new Event('input',{bubbles:true}))}else if(e.target.value)e.target.value=''; });
 $('days').addEventListener('click',e=>{
@@ -185,6 +204,9 @@ const dark=()=>root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefe
 const label=()=>{$('theme').textContent=dark()?'☀︎':'☾';$('theme').setAttribute('aria-label',dark()?'Heller Modus':'Dunkler Modus')};
 try{const t=localStorage.getItem('theme');if(t)root.dataset.theme=t}catch(e){}
 $('theme').onclick=()=>{root.dataset.theme=dark()?'light':'dark';try{localStorage.setItem('theme',root.dataset.theme)}catch(e){}label()};
+/* Zoomen blockieren (iOS Safari ignoriert user-scalable=no) */
+['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false});
 label();build();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
